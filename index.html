@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src blob:">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Interviewspace</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=14">
+  <script type="module" src="app.js?v=14"></script>
+</head>
+<body>
+<div class="shell" inert>
+  <header class="top">
+    <span class="brand"><span class="brand-mark" aria-hidden="true">i</span><span>Interview<span class="brand-light">space</span></span></span>
+    <button class="candidate-btn" id="candidate-switch" type="button" aria-haspopup="dialog" title="Switch interview"><strong id="header-name">New interview</strong><span id="header-role"></span><span aria-hidden="true">▾</span></button>
+    <nav class="tabs" role="tablist" aria-label="Interview stage">
+      <button role="tab" id="tab-prepare" data-view="prepare" type="button">Prepare</button>
+      <button role="tab" id="tab-interview" data-view="interview" type="button">Interview</button>
+      <button role="tab" id="tab-debrief" data-view="debrief" type="button">Debrief</button>
+      <button role="tab" id="tab-people" data-view="people" type="button">People</button>
+    </nav>
+    <span class="save-status" id="save-status" role="status"><span class="dot" aria-hidden="true"></span><span id="save-text">Saved on this device</span></span>
+    <button class="backup-pill" id="backup-status" type="button" hidden></button>
+    <button class="btn primary" id="import-pack" type="button">↓ Import interview pack</button>
+    <button class="btn ghost" id="role-open" type="button" aria-controls="role-drawer" aria-expanded="false">Role ▸</button>
+    <button class="btn ghost icon" id="more-menu" type="button" aria-haspopup="menu" aria-label="More actions">⋯</button>
+  </header>
+
+  <main>
+    <!-- PREPARE -->
+    <section class="view" id="view-prepare" data-view="prepare" hidden>
+      <div class="prepare-grid">
+        <div class="card details-card">
+          <h2>Candidate</h2>
+          <div class="fields">
+            <label>Name<input id="name" autocomplete="off" maxlength="300"></label>
+            <label>Role<input id="role" autocomplete="off" maxlength="1000"></label>
+            <label>Date<input id="date" type="date"></label>
+            <label>Length<select id="duration"><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option></select></label>
+          </div>
+          <div class="resume-row">
+            <span class="muted" id="resume-name">No resume attached</span>
+            <button class="btn small" id="upload-resume" type="button">Attach resume</button>
+            <button class="btn small" id="open-resume" type="button" hidden>Open</button>
+            <button class="btn small ghost" id="remove-resume" type="button" hidden>Remove</button>
+          </div>
+          <details class="opening">
+            <summary>My opening</summary>
+            <textarea id="introduction" class="grow" rows="6" aria-label="My opening" placeholder="What you say to open every interview. Shared across interviews."></textarea>
+            <div class="opening-foot"><span class="muted small">Saved for every interview. Also shown in Lead mode.</span><button class="link small" id="reset-opening" type="button">Reset to default</button></div>
+          </details>
+        </div>
+        <div class="card highlights-card">
+          <div class="card-head"><h2>Resume highlights</h2><button class="link" id="edit-highlights" type="button">Edit</button></div>
+          <p id="highlights" class="highlights"></p>
+          <textarea id="highlights-edit" class="grow" rows="4" hidden></textarea>
+          <h3>Ask about</h3>
+          <ul id="ask-about" class="bullets"></ul>
+        </div>
+      </div>
+      <details class="card experience" id="experience-section" open>
+        <summary><h2>Experience <span class="count" id="experience-count"></span></h2></summary>
+        <div class="experience-grid" id="experience-grid"></div>
+      </details>
+      <div class="card">
+        <div class="card-head"><h2>Question plan</h2><span class="muted" id="plan-time"></span><button class="btn small" id="start-interview" type="button">Start interview →</button></div>
+        <ol class="plan" id="plan-list"></ol>
+      </div>
+      <div class="empty card" id="prepare-empty" hidden>
+        <h2>No pack yet</h2>
+        <p>Import an interview pack to load questions, highlights and experience.</p>
+        <button class="btn primary" type="button" data-action="import">↓ Import interview pack</button>
+      </div>
+    </section>
+
+    <!-- INTERVIEW -->
+    <section class="view" id="view-interview" data-view="interview" hidden>
+      <div class="live-bar">
+        <div class="timer"><span id="timer-display">0:00</span><span class="muted" id="timer-budget">/ 60</span>
+          <button class="btn small" id="timer-toggle" type="button">Start</button><button class="btn small ghost" id="timer-reset" type="button">Reset</button></div>
+        <div class="dots" id="progress-dots" aria-label="Question progress"></div>
+        <span class="pace" id="pace" hidden></span>
+        <button class="btn small ghost" id="focus-toggle" type="button" title="Focus mode (F)">Focus</button>
+        <button class="btn small" id="lead-toggle" type="button" aria-pressed="false" title="Step-by-step guide for leading the interview">Lead</button>
+      </div>
+      <section class="lead card" id="lead" hidden aria-label="Lead the interview">
+        <ol class="steps" id="lead-steps"></ol>
+        <div class="lead-body">
+          <div class="say">
+            <div class="say-head"><h3>Say</h3><span class="clock" id="lead-clock"></span></div>
+            <div id="lead-say"></div>
+            <p class="tip" id="lead-tip"></p>
+          </div>
+          <div class="steer" id="lead-steer-box"><h3>If they…</h3><div id="lead-steer"></div></div>
+          <div class="lead-nav">
+            <button class="btn" id="lead-back" type="button" title="Previous step ([)">←</button>
+            <button class="btn primary" id="lead-next" type="button" title="Next step (])"></button>
+          </div>
+        </div>
+      </section>
+      <div class="live">
+        <nav class="qlist" id="qlist" aria-label="Questions"></nav>
+        <article class="qcard" id="qcard" aria-live="polite"></article>
+        <aside class="qcontext" id="qcontext" aria-label="Context"></aside>
+      </div>
+      <div class="empty card" id="interview-empty" hidden>
+        <h2>No questions yet</h2>
+        <p>Import an interview pack, or use the general questions in the list.</p>
+      </div>
+    </section>
+
+    <!-- DEBRIEF -->
+    <section class="view" id="view-debrief" data-view="debrief" hidden>
+      <div class="debrief-grid">
+        <div class="card">
+          <h2>Recommendation</h2>
+          <div class="segmented" id="recommendation" role="radiogroup" aria-label="Recommendation"></div>
+          <h3>My call</h3>
+          <div class="decision" id="decision" role="radiogroup" aria-label="Pass or not passed"></div>
+          <h3>Must-haves</h3>
+          <ul class="scorecard" id="scorecard"></ul>
+          <h3>Answers</h3>
+          <ul class="answers" id="answers"></ul>
+        </div>
+        <div class="card summary-card">
+          <div class="card-head"><h2>Summary</h2>
+            <button class="btn small" id="generate-summary" type="button">Regenerate</button>
+            <button class="btn small primary" id="copy-summary" type="button">Copy</button></div>
+          <div class="ai-row" id="ai-row" hidden></div>
+          <textarea id="summary" class="grow summary" rows="16" spellcheck="true"></textarea>
+          <p class="muted small">Built from your ratings and 👍 ⚠ ❓ notes. Edit freely; it stays on this device.</p>
+        </div>
+      </div>
+      <details class="card" id="earlier-notes" hidden>
+        <summary><h2>Earlier notes</h2></summary>
+        <div id="earlier-notes-body"></div>
+      </details>
+    </section>
+    <!-- PEOPLE -->
+    <section class="view" id="view-people" data-view="people" hidden>
+      <div class="card">
+        <div class="card-head"><h2>People we interviewed</h2><span class="muted small" id="people-count"></span></div>
+        <table class="people" id="people-table">
+          <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Interview date</th><th scope="col">Recommendation</th><th scope="col">My call</th></tr></thead>
+          <tbody id="people-body"></tbody>
+        </table>
+        <p class="muted" id="people-empty" hidden>No one yet. Import an interview pack to add a person.</p>
+      </div>
+    </section>
+  </main>
+
+  <aside class="drawer" id="role-drawer" hidden aria-labelledby="role-title">
+    <div class="drawer-head"><h2 id="role-title">Role</h2>
+      <button class="btn small" id="role-edit" type="button">Edit</button>
+      <button class="btn small ghost" id="role-close" type="button">Close</button></div>
+    <div id="role-view" class="role-view"></div>
+    <div id="role-form" hidden>
+      <div class="profile-row">
+        <label>Profile<select id="role-profile"><option value="">Choose a saved role…</option></select></label>
+        <button class="btn small" id="save-role" type="button">Save as profile</button>
+      </div>
+      <label>Job description<textarea id="jobDescription" class="grow" rows="6"></textarea></label>
+      <label>Must-haves <span class="muted">(one per line)</span><textarea id="mustHaves" class="grow" rows="6"></textarea></label>
+      <label>Seniority<input id="seniority" autocomplete="off"></label>
+      <label>Company context<textarea id="companyContext" class="grow" rows="3"></textarea></label>
+    </div>
+  </aside>
+</div>
+
+<dialog id="candidate-dialog" aria-labelledby="candidate-title">
+  <div class="dialog-head"><h2 id="candidate-title">Interviews</h2><button class="btn small" id="new-candidate" type="button">+ New interview</button><button class="btn small ghost" data-close type="button">Close</button></div>
+  <ul class="candidate-list" id="candidate-list"></ul>
+</dialog>
+
+<dialog id="import-dialog" aria-labelledby="import-title">
+  <div class="dialog-head"><h2 id="import-title">Import interview pack</h2><button class="btn small ghost" data-close type="button">Close</button></div>
+  <div id="import-entry">
+    <div class="drop" id="import-drop" tabindex="0" role="button">Drop a <strong>.json</strong> pack here, or <span class="link">choose a file</span></div>
+    <details><summary>Paste JSON instead</summary>
+      <textarea id="import-text" rows="8" spellcheck="false" placeholder="Paste the interview pack JSON"></textarea>
+      <button class="btn small" id="preview-import" type="button">Check pack</button>
+    </details>
+  </div>
+  <p class="error" id="import-error" role="alert" hidden></p>
+  <div id="import-preview" hidden></div>
+</dialog>
+
+<dialog id="restore-dialog" aria-labelledby="restore-title">
+  <div class="dialog-head"><h2 id="restore-title">Restore backup</h2><button class="btn small ghost" data-close type="button">Cancel</button></div>
+  <div id="restore-preview"></div>
+  <button class="btn primary" id="confirm-restore" type="button">Add to this workspace</button>
+</dialog>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<input type="file" id="resume-file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<input type="file" id="pack-file" accept=".json,application/json" hidden>
+<input type="file" id="backup-file" accept=".json,application/json" hidden>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
