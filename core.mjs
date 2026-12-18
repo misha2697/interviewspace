@@ -1,4 +1,6 @@
-import {generalBank, generalEntries} from './general-bank.mjs?v=14';
+import {generalBank, generalEntries} from './general-bank.mjs?v=15';
+import {DEFAULT_ABOUT, runOfShow} from './lead.mjs?v=15';
+export {DEFAULT_ABOUT};
 export const VERSION = 4;
 export const RATINGS = ['strong', 'mixed', 'weak'];
 export const RECOMMENDATIONS = ['Strong yes', 'Yes', 'Lean yes', 'Lean no', 'No'];
@@ -22,8 +24,8 @@ export function newCandidate(profile = {}) {
     questions:[], questionArchive:[], claims:[], clarifications:[], resumeSummary:'', askAbout:[], experience:[],
     packImportedAt:null, packResumeVersion:null, packHistory:[],
     recommendation:'', summaryText:'', summaryGeneratedAt:null,
-    // My pass / not-pass call (People tab), when the interview first started, and Lead-mode progress.
-    decision:'', interviewedAt:'', lead:{phase:0, starts:[0]},
+    // My pass / not-pass call (People tab), when the interview first started, and notes taken on Lead-mode steps.
+    decision:'', interviewedAt:'', lead:{notes:{}, done:[]},
     // Legacy fields from earlier versions, kept so nothing recorded is lost.
     strengths:'', concerns:'', impression:'', nextSteps:'', listeningNotes:'', questionsForMyTurn:'',
     generalResponses:{}, selectedKey:null, notesRevision:0, guideVersion:0, timer:{elapsed:0, runningSince:null} };
@@ -36,7 +38,7 @@ export const DEFAULT_OPENING = [
   '3. Your questions: we will leave time at the end for you to ask us anything.',
   'We have a lot to cover, so I may stop you now and then to keep us on time. Is that OK?'
 ].join('\n');
-export function newState() { const c = newCandidate(); return {version:VERSION, introduction:DEFAULT_OPENING, roleProfiles:[], candidates:[c], currentId:c.id, leadMode:false}; }
+export function newState() { const c = newCandidate(); return {version:VERSION, introduction:DEFAULT_OPENING, aboutYou:DEFAULT_ABOUT, roleProfiles:[], candidates:[c], currentId:c.id, leadMode:false}; }
 
 // "Page 1 · Veritas Technologies / Cohesity · Team Leader - Support · Nov 2022-Apr 2026"
 export function parseSource(source) {
@@ -120,11 +122,14 @@ function normalizeCandidate(old, legacyVersion) {
   delete c.savedBeforeImportAt; delete c.snapshotOf; delete c.selectedQuestionId; delete c.guideMode; delete c.selectedGeneralId; delete c.guideRoleContext; delete c.summaryDraft;
   return c;
 }
+// Notes on Lead-mode steps (opening, about you, each role, their questions, close), keyed by step.
 export function normalizeLead(lead) {
-  const phase = Number.isInteger(lead?.phase) && lead.phase >= 0 && lead.phase < 100 ? lead.phase : 0;
-  const starts = Array.isArray(lead?.starts) ? lead.starts.slice(0, 100).map(n => Number.isFinite(n) && n >= 0 ? n : 0) : [];
-  if (!starts.length) starts.push(0);
-  return {phase, starts};
+  const valid = k => /^lead:(welcome|about|theirs|close|role:\d{1,2})$/.test(k);
+  const notes = {};
+  for (const [k, v] of Object.entries(lead?.notes && typeof lead.notes === 'object' ? lead.notes : {}).slice(0, 100))
+    if (valid(k) && typeof v === 'string') notes[k] = v;
+  const done = [...new Set((Array.isArray(lead?.done) ? lead.done : []).filter(k => typeof k === 'string' && valid(k)))].slice(0, 100);
+  return {notes, done};
 }
 const normName = value => str(value).normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 export function sameCandidateName(a, b) { return !!normName(a) && normName(a) === normName(b); }
@@ -179,7 +184,8 @@ export function migrateState(raw) {
   if (!normalized.length) return newState();
   const {candidates, currentId} = consolidate(normalized, str(raw.currentId));
   for (const c of candidates) delete c.savedBeforeImportAt;
-  const state = {version:VERSION, introduction:str(raw.introduction).trim() ? str(raw.introduction) : DEFAULT_OPENING, roleProfiles:Array.isArray(raw.roleProfiles) ? raw.roleProfiles : [], candidates, currentId, leadMode:raw.leadMode === true};
+  const state = {version:VERSION, introduction:str(raw.introduction).trim() ? str(raw.introduction) : DEFAULT_OPENING,
+    aboutYou:str(raw.aboutYou).trim() ? str(raw.aboutYou) : DEFAULT_ABOUT, roleProfiles:Array.isArray(raw.roleProfiles) ? raw.roleProfiles : [], candidates, currentId, leadMode:raw.leadMode === true};
   if (!state.candidates.some(c => c.id === state.currentId)) state.currentId = state.candidates[0].id;
   return state;
 }
@@ -272,6 +278,11 @@ export function applyPack(c, pack) {
   const keepResume = samePerson && c.resume && (!pack.resume.filename || c.resume.name === pack.resume.filename);
   const roleContext = pack.roleRequirements || pack.roleContext || {};
   const questions = pack.questions.map(normalizeQuestion);
+  // Re-importing a pack for the same person keeps the answers already recorded on matching questions.
+  if (samePerson) for (const q of questions) {
+    const old = (c.questions || []).find(o => o.id === q.id) || (c.questions || []).find(o => o.title && o.title === q.title);
+    if (old) Object.assign(q, {status:old.status, rating:old.rating, notes:old.notes, followup:old.followup});
+  }
   const duration = Number(roleContext.duration || pack.preparationContext?.interviewMinutes);
   const claims = (Array.isArray(pack.resume.claims) ? pack.resume.claims : []).map(cl => ({id:str(cl.id) || uid(), text:str(cl.text), source:str(cl.source), competency:str(cl.competency)}));
   const experience = Array.isArray(pack.resume.experience) && pack.resume.experience.length ? pack.resume.experience.map(normalizeExperience) : experienceFromClaims(claims);
@@ -281,6 +292,7 @@ export function applyPack(c, pack) {
     clarifications:list(pack.resume.clarifications), askAbout:list(pack.resume.askAbout).length ? list(pack.resume.askAbout) : list(pack.resume.clarifications),
     experience, packImportedAt:new Date().toISOString(), guideVersion:c.guideVersion + 1,
     decision:samePerson ? c.decision || '' : '', interviewedAt:samePerson ? c.interviewedAt || '' : '',
+    lead:samePerson ? normalizeLead(c.lead) : fresh.lead, generalResponses:samePerson ? c.generalResponses || {} : {}, timer:samePerson && c.timer ? c.timer : fresh.timer,
     selectedKey:questions[0] ? 'q:' + questions[0].id : null, packHistory:Array.isArray(c.packHistory) ? c.packHistory : []};
   for (const key of ['jobDescription', 'mustHaves', 'companyContext', 'seniority']) result[key] = str(roleContext[key]);
   if ([20, 30, 45, 60, 90].includes(duration)) result.duration = duration;
@@ -351,6 +363,11 @@ export function buildSummary(c) {
     .map(([r, label]) => names(r).length ? `${label} ${joinNames(names(r))}.` : '').filter(Boolean);
   return [header, verdict, ...(lines.length ? lines : ['No answers rated yet.'])].filter(Boolean).join('\n');
 }
+// Notes taken on Lead-mode steps, in interview order, with the step's title.
+export function leadNotes(c) {
+  const notes = c.lead?.notes || {};
+  return runOfShow(c).filter(s => s.cue && str(notes[s.key]).trim()).map(s => ({key:s.key, title:s.title, notes:notes[s.key]}));
+}
 // Plain notes for the on-device summarizer. Never sent off the device.
 export function notesForAI(c) {
   const parts = [];
@@ -358,6 +375,7 @@ export function notesForAI(c) {
     if (!i.notes.trim() && !i.rating) continue;
     parts.push(`Question: ${i.title}${i.rating ? ` (interviewer rating: ${i.rating})` : ''}\n${parseNoteLines(i.notes).filter(l => l.kind !== 'probe').map(l => ({strength:'Positive: ', concern:'Concern: ', unclear:'Unclear: ', note:''}[l.kind]) + l.text).join('\n')}`);
   }
+  for (const step of leadNotes(c)) parts.push(`${step.title}:\n${step.notes.trim()}`);
   if (c.listeningNotes.trim()) parts.push('Other notes:\n' + c.listeningNotes.trim());
   return parts.join('\n\n');
 }
