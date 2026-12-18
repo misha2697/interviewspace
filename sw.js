@@ -1,7 +1,7 @@
 // Offline support for the installed app. Network first, so updates show up as soon as you're online;
 // the cached copy is used when offline. Only this site's own files are cached - never interview data.
-const CACHE = 'interviewspace-v15';
-const SHELL = ['./', 'index.html', 'style.css?v=15', 'app.js?v=15', 'core.mjs?v=15', 'lead.mjs?v=15', 'general-bank.mjs?v=15',
+const CACHE = 'interviewspace-v16';
+const SHELL = ['./', 'index.html', 'style.css?v=16', 'app.js?v=16', 'core.mjs?v=16', 'lead.mjs?v=16', 'general-bank.mjs?v=16',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', event => {

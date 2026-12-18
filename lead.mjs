@@ -1,4 +1,4 @@
-// Lead mode: the interview as one run of show. Opening, About you, then every role on the resume
+// Lead mode: the interview as one run of show. Opening, About me (then theirs), then every role on the resume
 // (oldest first) with a line to read and that role's questions right after it, then their questions and the close.
 // No step timers: Next walks through it all in order.
 const str = value => typeof value === 'string' ? value : '';
@@ -6,10 +6,19 @@ const firstName = c => str(c.name).trim().split(/\s+/)[0] || '';
 const norm = text => str(text).trim().toLowerCase();
 const firstYear = text => Number((str(text).match(/\b(19|20)\d{2}\b/) || [0])[0]);
 
+// What I say about myself after the opening. Editable in Prepare.
 export const DEFAULT_ABOUT = [
-  'Before we get into your work, tell us a bit about yourself as a person.',
-  'Where are you from, what do you enjoy outside work, any hobbies?'
+  'A bit about me first. I’m a Senior Support Engineer here.',
+  'I’ve been with the company for almost 11 years. I joined Bigtincan as the second person on the support team, when it was one product, and stayed as it grew into Showpad’s seven products.',
+  'I helped design the Tier 1 and Tier 2 model we still use today.',
+  'These days I’m the Tier 2 escalation point: the complex cases that come down to logs, APIs or a database query.',
+  'I also helped train our Tier 1 team in India, so this role matters a lot to me.'
 ].join('\n');
+export const YOUR_TURN = 'Now your turn: tell us a bit about yourself as a person. Where you’re from, what you enjoy outside work.';
+
+// When a role has no mark from the pack, a simple guess against what this job needs: support, customers, escalations, leading a team.
+const RELEVANT_WORDS = /support|customer|client|service desk|help ?desk|escalat|ticket|incident|success|saas|troubleshoot|technical|team lead|shift lead|supervis|manag|coach|mentor/i;
+export const guessRelevant = g => RELEVANT_WORDS.test([g.role, g.summary, g.relevanceNote].join(' '));
 
 // Asked about every role, as in chronological (Topgrading style) interviews.
 export const ROLE_PROBES = [
@@ -41,8 +50,8 @@ const sameCompany = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!
 export function roleGroups(c) {
   const groups = [...(c.experience || [])].map((e, i) => ({e, i}))
     .sort((a, b) => (firstYear(a.e.start || a.e.years) || 9999) - (firstYear(b.e.start || b.e.years) || 9999) || a.i - b.i)
-    .map(({e}) => ({company:str(e.company).trim(), role:str(e.role).trim(), years:str(e.years).trim() || [e.start, e.end].filter(Boolean).join('-'),
-      start:firstYear(e.start || e.years), relevant:typeof e.relevant === 'boolean' ? e.relevant : null, relevanceNote:str(e.relevanceNote), summary:str(e.summary), keys:[]}))
+    .map(({e, i}) => ({idx:i, company:str(e.company).trim(), role:str(e.role).trim(), years:str(e.years).trim() || [e.start, e.end].filter(Boolean).join('-'),
+      start:firstYear(e.start || e.years), relevant:typeof e.relevant === 'boolean' ? e.relevant : null, guessed:typeof e.relevant !== 'boolean', relevanceNote:str(e.relevanceNote), summary:str(e.summary), keys:[]}))
     .filter(g => g.company);
   const loose = [];
   for (const q of c.questions || []) {
@@ -54,12 +63,13 @@ export function roleGroups(c) {
       || (same.length === 1 && !same[0].extra ? same[0] : null);
     if (!g && same.length && !qRole) g = same[same.length - 1];
     if (!g) {
-      g = {company:str(q.company).trim(), role:str(q.role).trim(), years:str(q.years).trim(), start:qYear, relevant:null, relevanceNote:'', summary:'', keys:[], extra:true};
+      g = {idx:-1, company:str(q.company).trim(), role:str(q.role).trim(), years:str(q.years).trim(), start:qYear, relevant:null, guessed:true, relevanceNote:'', summary:'', keys:[], extra:true};
       const at = groups.findIndex(x => (x.start || 9999) > (qYear || 9999));
       if (at < 0) groups.push(g); else groups.splice(at, 0, g);
     }
     g.keys.push('q:' + q.id);
   }
+  for (const g of groups) if (g.relevant === null) { g.relevant = guessRelevant(g); g.guessed = true; }
   return {groups, loose};
 }
 
@@ -72,14 +82,12 @@ export function runOfShow(c, {opening = '', about = ''} = {}) {
   steps.push({key:'lead:welcome', cue:'welcome', title:'Opening',
     say:lines(opening).length ? lines(opening) : [`Thanks for joining${name ? ', ' + name : ''}. Here is how the interview will go.`],
     tip:'Get their OK to interrupt. It makes steering easy later.'});
-  steps.push({key:'lead:about', cue:'about', title:'About you', say:lines(about).length ? lines(about) : lines(DEFAULT_ABOUT),
-    tip:'Keep it light. One friendly follow-up, then move on.'});
+  steps.push({key:'lead:about', cue:'about', title:'About me', say:[...(lines(about).length ? lines(about) : lines(DEFAULT_ABOUT)), YOUR_TURN],
+    tip:'Keep yours to a minute. Then let them talk about themselves, not work yet.'});
   groups.forEach((g, i) => {
     steps.push({key:`lead:role:${i}`, cue:'role', title:roleLabel(g), group:g,
-      say:[i === 0
-        ? `Let’s start with ${g.company}${g.role ? `, where you were ${g.role}` : ''}. Walk us through what you did there, then pause for our questions.`
-        : `Thanks. Next is ${g.company}${g.role ? `, ${g.role}` : ''}. Same again: walk us through it, then pause.`],
-      tip:g.relevant === false ? 'Not relevant to this job. Keep it short and move on.'
+      say:[i === 0 ? `Let’s start with ${g.company}${g.role ? `, ${g.role}` : ''}.` : `Next, ${g.company}${g.role ? `, ${g.role}` : ''}.`],
+      tip:g.relevant === false ? 'Not relevant to this job. Let them summarise, then move on.'
         : g.keys.length ? 'Let them finish. Then ask the questions that follow.' : 'No prepared questions. Let them finish, then use one or two questions below.'});
     steps.push(...g.keys.map(key => ({key, cue:'', group:g})));
   });

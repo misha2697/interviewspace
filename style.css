@@ -268,13 +268,21 @@ dialog::backdrop{background:#1d2a2266}
 #lead-toggle[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}
 .qitem.cue .topic{font-weight:700}
 .qitem.cue-welcome .state,.qitem.cue-about .state,.qitem.cue-theirs .state,.qitem.cue-close .state,.qitem.cue-role .state{border-radius:3px}
-.qitem.cue-role{margin-top:8px;border-left:4px solid var(--c,var(--purple));border-radius:0 9px 9px 0}
-.qitem.cue-role .topic b{color:var(--c,var(--purple))}
-.qitem.cue-role.skim{opacity:.75}
+/* each role is one block: a big header line, then its questions smaller and indented under it */
+.qitem.cue:not(.cue-role){font-size:15px;margin-top:4px}
+.role-block{margin:10px 0 4px;border-left:4px solid var(--c,var(--purple));border-radius:0 10px 10px 0;background:#fbfcfa;padding-bottom:4px}
+.role-block .qitem.cue-role{font-size:16px;padding-top:9px;border-radius:0 9px 9px 0}
+.qitem.cue-role .topic b{color:var(--c,var(--purple));font-size:16px}
+.role-block.skim .qitem.cue-role .topic b{color:var(--muted)}
+.qitem.in-role{font-size:13px;padding:4px 8px 4px 26px;color:#3d4a41}
+.qitem.in-role .state{width:8px;height:8px;margin-top:5px}
 .qitem .mark{display:inline-block;margin-top:3px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px}
 .mark.focus,.exp-mark.focus{background:#e3f1e8;color:#23603f}
-.mark.skim,.exp-mark.skim{background:#eef0ed;color:#69736b}
-.exp-mark.unknown{background:#fff;color:var(--muted);border:1px dashed var(--line)}
+.mark.skim,.exp-mark.skim{background:var(--red-bg);color:var(--red)}
+button.exp-mark{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+button.exp-mark:hover{outline:2px solid currentColor;outline-offset:1px}
+.good-text{color:#23603f}.bad-text{color:var(--red)}
+#experience-partial{background:var(--amber-bg);color:var(--amber);border-radius:8px;padding:6px 10px}
 .say{background:var(--purple-bg);border-radius:10px;padding:10px 16px;margin:8px 0}
 .say h3{margin:0 0 2px}
 .say-line{margin:6px 0;font-size:17px;line-height:1.5}
