@@ -10,8 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=14">
-  <script type="module" src="app.js?v=14"></script>
+  <link rel="stylesheet" href="style.css?v=15">
+  <script type="module" src="app.js?v=15"></script>
 </head>
 <body>
 <div class="shell" inert>
@@ -54,6 +54,11 @@
             <textarea id="introduction" class="grow" rows="6" aria-label="My opening" placeholder="What you say to open every interview. Shared across interviews."></textarea>
             <div class="opening-foot"><span class="muted small">Saved for every interview. Also shown in Lead mode.</span><button class="link small" id="reset-opening" type="button">Reset to default</button></div>
           </details>
+          <details class="opening">
+            <summary>About you (what I ask after the opening)</summary>
+            <textarea id="about-you" class="grow" rows="3" aria-label="About you" placeholder="What you ask so the candidate talks about themselves as a person."></textarea>
+            <div class="opening-foot"><span class="muted small">Saved for every interview. Also shown in Lead mode.</span><button class="link small" id="reset-about" type="button">Reset to default</button></div>
+          </details>
         </div>
         <div class="card highlights-card">
           <div class="card-head"><h2>Resume highlights</h2><button class="link" id="edit-highlights" type="button">Edit</button></div>
@@ -63,13 +68,10 @@
           <ul id="ask-about" class="bullets"></ul>
         </div>
       </div>
-      <details class="card experience" id="experience-section" open>
-        <summary><h2>Experience <span class="count" id="experience-count"></span></h2></summary>
-        <div class="experience-grid" id="experience-grid"></div>
-      </details>
-      <div class="card">
-        <div class="card-head"><h2>Question plan</h2><span class="muted" id="plan-time"></span><button class="btn small" id="start-interview" type="button">Start interview →</button></div>
-        <ol class="plan" id="plan-list"></ol>
+      <div class="card experience" id="experience-section">
+        <div class="card-head"><h2>Experience, oldest first</h2><span class="muted" id="experience-count"></span><button class="btn small primary" id="start-interview" type="button">Start interview →</button></div>
+        <p class="muted small">Focus = relevant to this job, spend your time here. Keep short = not relevant, let them summarise and move on.</p>
+        <div class="experience-list" id="experience-grid"></div>
       </div>
       <div class="empty card" id="prepare-empty" hidden>
         <h2>No pack yet</h2>
@@ -86,23 +88,8 @@
         <div class="dots" id="progress-dots" aria-label="Question progress"></div>
         <span class="pace" id="pace" hidden></span>
         <button class="btn small ghost" id="focus-toggle" type="button" title="Focus mode (F)">Focus</button>
-        <button class="btn small" id="lead-toggle" type="button" aria-pressed="false" title="Step-by-step guide for leading the interview">Lead</button>
+        <button class="btn small" id="lead-toggle" type="button" aria-pressed="false" title="Run of show: what to say at each step, every role in order, and how to steer">Lead</button>
       </div>
-      <section class="lead card" id="lead" hidden aria-label="Lead the interview">
-        <ol class="steps" id="lead-steps"></ol>
-        <div class="lead-body">
-          <div class="say">
-            <div class="say-head"><h3>Say</h3><span class="clock" id="lead-clock"></span></div>
-            <div id="lead-say"></div>
-            <p class="tip" id="lead-tip"></p>
-          </div>
-          <div class="steer" id="lead-steer-box"><h3>If they…</h3><div id="lead-steer"></div></div>
-          <div class="lead-nav">
-            <button class="btn" id="lead-back" type="button" title="Previous step ([)">←</button>
-            <button class="btn primary" id="lead-next" type="button" title="Next step (])"></button>
-          </div>
-        </div>
-      </section>
       <div class="live">
         <nav class="qlist" id="qlist" aria-label="Questions"></nav>
         <article class="qcard" id="qcard" aria-live="polite"></article>
