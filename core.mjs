@@ -1,5 +1,5 @@
-import {generalBank, generalEntries} from './general-bank.mjs?v=15';
-import {DEFAULT_ABOUT, runOfShow} from './lead.mjs?v=15';
+import {generalBank, generalEntries} from './general-bank.mjs?v=16';
+import {DEFAULT_ABOUT, runOfShow} from './lead.mjs?v=16';
 export {DEFAULT_ABOUT};
 export const VERSION = 4;
 export const RATINGS = ['strong', 'mixed', 'weak'];
@@ -38,7 +38,7 @@ export const DEFAULT_OPENING = [
   '3. Your questions: we will leave time at the end for you to ask us anything.',
   'We have a lot to cover, so I may stop you now and then to keep us on time. Is that OK?'
 ].join('\n');
-export function newState() { const c = newCandidate(); return {version:VERSION, introduction:DEFAULT_OPENING, aboutYou:DEFAULT_ABOUT, roleProfiles:[], candidates:[c], currentId:c.id, leadMode:false}; }
+export function newState() { const c = newCandidate(); return {version:VERSION, introduction:DEFAULT_OPENING, aboutMe:DEFAULT_ABOUT, roleProfiles:[], candidates:[c], currentId:c.id, leadMode:false}; }
 
 // "Page 1 · Veritas Technologies / Cohesity · Team Leader - Support · Nov 2022-Apr 2026"
 export function parseSource(source) {
@@ -185,7 +185,7 @@ export function migrateState(raw) {
   const {candidates, currentId} = consolidate(normalized, str(raw.currentId));
   for (const c of candidates) delete c.savedBeforeImportAt;
   const state = {version:VERSION, introduction:str(raw.introduction).trim() ? str(raw.introduction) : DEFAULT_OPENING,
-    aboutYou:str(raw.aboutYou).trim() ? str(raw.aboutYou) : DEFAULT_ABOUT, roleProfiles:Array.isArray(raw.roleProfiles) ? raw.roleProfiles : [], candidates, currentId, leadMode:raw.leadMode === true};
+    aboutMe:str(raw.aboutMe).trim() ? str(raw.aboutMe) : DEFAULT_ABOUT, roleProfiles:Array.isArray(raw.roleProfiles) ? raw.roleProfiles : [], candidates, currentId, leadMode:raw.leadMode === true};
   if (!state.candidates.some(c => c.id === state.currentId)) state.currentId = state.candidates[0].id;
   return state;
 }
@@ -258,7 +258,7 @@ export function parsePack(text) {
   return raw;
 }
 export function hasCandidateContent(c) {
-  return !!(c.resume || c.questions.length || c.questionArchive.length || generalEntries(c).length || c.resumeSummary || c.summaryText.trim() ||
+  return !!(c.resume || c.questions.length || Object.keys(c.lead?.notes || {}).length || c.questionArchive.length || generalEntries(c).length || c.resumeSummary || c.summaryText.trim() ||
     ['name','role','email','date','jobDescription','mustHaves','companyContext','seniority','strengths','concerns','impression','nextSteps','recommendation','decision','listeningNotes','questionsForMyTurn'].some(k => str(c[k]).trim()));
 }
 const packDuration = pack => Number(pack.roleRequirements?.duration || pack.roleContext?.duration || pack.preparationContext?.interviewMinutes) || 60;

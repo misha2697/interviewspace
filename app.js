@@ -1,8 +1,8 @@
-import {generalBank} from './general-bank.mjs?v=15';
+import {generalBank} from './general-bank.mjs?v=16';
 import {VERSION, RECOMMENDATIONS, newState, newCandidate, migrateState, consolidate, normalizeQuestion, uid, parsePack, importIssues,
-  importGuideIntoWorkspace, restoreFromHistory, hasCandidateContent, interviewItems, scorecard, buildSummary, notesForAI,
-  encodeBackup, decodeBackup, peopleList, DEFAULT_OPENING, DEFAULT_ABOUT, leadNotes} from './core.mjs?v=15';
-import {runOfShow, roleGroups, roleLabel, steerText, STEER_FOR, ROLE_PROBES} from './lead.mjs?v=15';
+  importGuideIntoWorkspace, restoreFromHistory, hasCandidateContent, normalizeExperience, interviewItems, scorecard, buildSummary, notesForAI,
+  encodeBackup, decodeBackup, peopleList, DEFAULT_OPENING, DEFAULT_ABOUT, leadNotes} from './core.mjs?v=16';
+import {runOfShow, roleGroups, roleLabel, steerText, STEER_FOR, ROLE_PROBES} from './lead.mjs?v=16';
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
@@ -101,7 +101,7 @@ function items() {
   const c = current(), base = interviewItems(c);
   if (!state.leadMode) return base;
   const byKey = new Map(base.map(i => [i.key, i]));
-  const show = runOfShow(c, {opening:state.introduction, about:state.aboutYou}).map(step => step.cue
+  const show = runOfShow(c, {opening:state.introduction, about:state.aboutMe}).map(step => step.cue
     ? {...step, kind:'cue', status:c.lead.done.includes(step.key) ? 'asked' : 'unasked', rating:'', notes:c.lead.notes[step.key] || '', minutes:0}
     : byKey.has(step.key) ? {...byKey.get(step.key), leadRole:step.group || null} : null).filter(Boolean);
   return [...show, ...base.filter(i => i.kind === 'general')];
@@ -189,7 +189,9 @@ function renderPrepare() {
   for (const key of ['name', 'role', 'date']) if (document.activeElement !== $(key)) $(key).value = c[key];
   $('duration').value = String([20, 30, 45, 60, 90].includes(c.duration) ? c.duration : 60);
   if (document.activeElement !== $('introduction')) $('introduction').value = state.introduction;
-  if (document.activeElement !== $('about-you')) $('about-you').value = state.aboutYou;
+  if (document.activeElement !== $('about-me')) $('about-me').value = state.aboutMe;
+  // My opening and About me are only for when I lead.
+  for (const el of root.querySelectorAll('.lead-only')) el.hidden = !state.leadMode;
   renderResume();
   const hasPack = !!(c.questions.length || c.resumeSummary || c.experience.length);
   $('prepare-empty').hidden = hasPack;
@@ -201,15 +203,21 @@ function renderPrepare() {
   if (editingHighlights && document.activeElement !== $('highlights-edit')) $('highlights-edit').value = c.resumeSummary;
   $('ask-about').replaceChildren(...(c.askAbout.length ? c.askAbout.map(a => h('li', {text:a})) : [h('li', {class:'muted', text:'Nothing flagged.'})]));
 
-  // Every role, oldest first, marked Focus or Keep short so I know where to spend the time.
-  const groups = roleGroups(c).groups, focus = groups.filter(g => g.relevant === true).length;
+  // Every role, oldest first, marked Relevant or Not relevant to this job so I know where to spend the time.
+  const groups = roleGroups(c).groups, focus = groups.filter(g => g.relevant).length;
   $('experience-section').hidden = !groups.length;
-  $('experience-count').textContent = groups.length ? `${groups.length} roles · ${focus} to focus on` : '';
+  $('experience-count').textContent = groups.length ? `${groups.length} roles · ${focus} relevant` : '';
+  $('experience-partial').hidden = !groups.length || c.experience.some(e => e.summary || typeof e.relevant === 'boolean');
   $('experience-grid').replaceChildren(...groups.map((g, n) => {
-    const mark = g.relevant === true ? ['focus', 'Focus'] : g.relevant === false ? ['skim', 'Keep short'] : ['unknown', 'Not marked'];
+    const mark = g.relevant ? ['focus', 'Relevant'] : ['skim', 'Not relevant'];
     const open = () => { state.leadMode = true; c.selectedKey = `lead:role:${n}`; save(); go('interview'); };
+    const flip = () => {
+      let e = c.experience[g.idx];
+      if (!e) { e = normalizeExperience({company:g.company, role:g.role, years:g.years, start:String(g.start || '')}); c.experience.push(e); }
+      e.relevant = !g.relevant; save(); renderPrepare();
+    };
     return h('div', {class:'exp ' + mark[0], vars:{'--c':companyColor(c, g.company)}},
-      h('span', {class:'exp-mark ' + mark[0], text:mark[1]}),
+      h('button', {class:'exp-mark ' + mark[0], type:'button', text:mark[1], title:(g.guessed ? 'Best guess from the role title. ' : '') + 'Click to change.', onclick:flip}),
       h('div', {class:'exp-main'},
         h('div', {class:'exp-head'}, h('button', {class:'exp-company link', type:'button', text:g.company, title:'Open this role in Lead mode', onclick:open}),
           g.role ? h('span', {class:'exp-role', text:g.role}) : null, g.years ? h('span', {class:'tag', text:g.years}) : null),
@@ -234,11 +242,11 @@ function renderInterview() {
   renderHeader(); $('lead-toggle').setAttribute('aria-pressed', String(!!state.leadMode)); renderList(c, list, sel); renderCard(c, sel); renderContext(c, sel); renderBar(c, sel);
 }
 function itemClasses(i, sel) {
-  return ['qitem', i.status, i.rating ? 'r-' + i.rating : '', sel && i.key === sel.key ? 'current' : '', i.kind === 'cue' ? 'cue cue-' + i.cue : '', i.kind === 'cue' && i.group ? (i.group.relevant === true ? 'focus' : i.group.relevant === false ? 'skim' : '') : ''].filter(Boolean).join(' ');
+  return ['qitem', i.status, i.rating ? 'r-' + i.rating : '', sel && i.key === sel.key ? 'current' : '', i.kind === 'cue' ? 'cue cue-' + i.cue : '', i.kind === 'cue' && i.group ? (i.group.relevant ? 'focus' : 'skim') : '', i.kind !== 'cue' && i.leadRole ? 'in-role' : ''].filter(Boolean).join(' ');
 }
 function renderList(c, list, sel) {
   const cueItem = i => {
-    const g = i.group, mark = g ? (g.relevant === true ? 'Focus' : g.relevant === false ? 'Keep short' : '') : '';
+    const g = i.group, mark = g ? (g.relevant ? 'Relevant' : 'Not relevant') : '';
     return h('div', {class:itemClasses(i, sel), role:'button', tabindex:'0', 'data-key':i.key, 'aria-current':sel && i.key === sel.key ? 'true' : null,
       vars:g ? {'--c':companyColor(c, g.company)} : null,
       onclick:() => select(i.key), onkeydown:e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(i.key); } }},
@@ -265,7 +273,7 @@ function renderList(c, list, sel) {
   if (state.leadMode) {
     const show = list.filter(i => i.kind !== 'general'), manager = list.filter(i => i.group === 'manager'), tech = list.filter(i => i.group === 'technical');
     $('qlist').replaceChildren(
-      h('div', {class:'qgroup', text:'Run of show'}), ...show.map(make),
+      h('div', {class:'qgroup', text:'Run of show'}), ...showBlocks(show, make),
       h('button', {class:'btn small ghost add-q', type:'button', text:'+ Add question', onclick:addQuestion}),
       h('div', {class:'qgroup', text:'Extra: manager questions'}), ...manager.map(make),
       h('div', {class:'qgroup', text:'Extra: technical questions'}), ...tech.map(make));
@@ -281,6 +289,16 @@ function renderList(c, list, sel) {
     h('div', {class:'qgroup', text:'Technical questions'}), ...tech.map(make));
   $('interview-empty').hidden = true;
   $('qlist').querySelector('.current')?.scrollIntoView({block:'nearest'});
+}
+// Each role and its questions sit together in one block, so the order is easy to follow.
+function showBlocks(show, make) {
+  const out = []; let block = null;
+  for (const i of show) {
+    if (i.kind === 'cue' && i.cue === 'role') { block = h('div', {class:'role-block ' + (i.group?.relevant ? 'focus' : 'skim'), vars:{'--c':companyColor(current(), i.group?.company)}}, make(i)); out.push(block); }
+    else if (i.kind === 'cue') { block = null; out.push(make(i)); } else if (block && i.leadRole) block.append(make(i));
+    else { block = null; out.push(make(i)); }
+  }
+  return out;
 }
 const PRIORITY = {must:'Must', should:'Should', optional:'Optional'};
 function questionMenu(anchor, q) {
@@ -337,7 +355,7 @@ function renderCueCard(c, sel) {
     chips.push(h('span', {class:'tag company', vars:{'--c':companyColor(c, g.company)}, text:g.company}));
     if (g.role) chips.push(h('span', {class:'tag', text:g.role}));
     if (g.years) chips.push(h('span', {class:'tag', text:g.years}));
-    if (g.relevant !== null) chips.push(h('span', {class:'tag ' + (g.relevant ? 'good' : 'bad'), text:g.relevant ? 'Focus: relevant' : 'Keep short: not relevant'}));
+    chips.push(h('span', {class:'tag ' + (g.relevant ? 'good' : 'bad'), text:g.relevant ? 'Relevant' : 'Not relevant'}));
   }
   const probes = g ? h('div', {class:'probes'}, h('h3', {text:'Ask about any role'}),
     ...ROLE_PROBES.map(p => h('button', {class:'dig-chip', type:'button', text:p, title:'Add to notes', onclick:() => insertLine(`↳ asked: ${p}\n`)}))) : null;
@@ -495,7 +513,7 @@ function renderPeople() {
   $('people-empty').hidden = !!rows.length; $('people-table').hidden = !rows.length;
   $('people-body').replaceChildren(...rows.map(r => {
     const c = byId.get(r.id);
-    const open = () => { state.currentId = r.id; editingText = false; save(); go('debrief'); tick(); };
+    const open = async () => { state.currentId = r.id; editingText = false; dropBlank(); changeSequence++; await saveNow(); go('debrief'); tick(); };
     return h('tr', {class:r.decision ? 'row-' + r.decision : null},
       h('th', {scope:'row'}, h('button', {class:'link', type:'button', text:r.name, title:'Open this interview', onclick:open})),
       h('td', {text:r.role || '-'}),
@@ -619,7 +637,10 @@ const stats = c => `${c.questions.length} questions · ${c.questions.filter(q =>
 function renderCandidates() {
   const sorted = [...state.candidates].sort((a, b) => String(b.packImportedAt || b.date || '').localeCompare(String(a.packImportedAt || a.date || '')));
   $('candidate-list').replaceChildren(...sorted.map(c => {
-    const open = () => { state.currentId = c.id; editingText = false; save(); $('candidate-dialog').close(); renderAll(); tick(); };
+    const open = async () => {
+      state.currentId = c.id; editingText = false; dropBlank(); changeSequence++; await saveNow();
+      $('candidate-dialog').close(); renderAll(); tick();
+    };
     const history = c.packHistory.length ? h('details', {class:'history'}, h('summary', {text:`Earlier packs (${c.packHistory.length})`}),
       h('ul', {}, ...c.packHistory.map((p, i) => h('li', {}, h('span', {text:`${fmtDate(p.savedAt || p.packImportedAt) || 'Earlier'} · ${stats(p)}`}),
         h('button', {class:'btn small', type:'button', text:'Restore', onclick:() => {
@@ -631,6 +652,12 @@ function renderCandidates() {
         h('strong', {text:displayName(c)}), h('span', {text:[c.role, fmtDate(c.date), stats(c)].filter(Boolean).join(' · ')})),
         h('button', {class:'btn small', type:'button', text:c.id === state.currentId ? 'Open' : 'Switch', onclick:open})), history);
   }));
+}
+// A new interview I never typed anything into is not kept once I leave it.
+function dropBlank() {
+  const before = state.candidates.length;
+  state.candidates = state.candidates.filter(x => x.id === state.currentId || hasCandidateContent(x));
+  return before !== state.candidates.length;
 }
 function newInterview() {
   if (hasCandidateContent(current())) { const fresh = newCandidate(); state.candidates.push(fresh); state.currentId = fresh.id; }
@@ -791,10 +818,10 @@ function bind() {
     if (state.introduction !== DEFAULT_OPENING && !confirm('Replace your opening with the default text?')) return;
     state.introduction = DEFAULT_OPENING; $('introduction').value = DEFAULT_OPENING; grow($('introduction')); save(); if (view === 'interview') renderInterview();
   });
-  $('about-you').addEventListener('input', e => { state.aboutYou = e.target.value; grow(e.target); save(); });
+  $('about-me').addEventListener('input', e => { state.aboutMe = e.target.value; grow(e.target); save(); });
   $('reset-about').addEventListener('click', () => {
-    if (state.aboutYou !== DEFAULT_ABOUT && !confirm('Replace your About you text with the default?')) return;
-    state.aboutYou = DEFAULT_ABOUT; $('about-you').value = DEFAULT_ABOUT; grow($('about-you')); save();
+    if (state.aboutMe !== DEFAULT_ABOUT && !confirm('Replace your About me text with the default?')) return;
+    state.aboutMe = DEFAULT_ABOUT; $('about-me').value = DEFAULT_ABOUT; grow($('about-me')); save();
   });
   $('edit-highlights').addEventListener('click', () => { editingHighlights = !editingHighlights; renderPrepare(); if (editingHighlights) { grow($('highlights-edit')); $('highlights-edit').focus(); } });
   $('highlights-edit').addEventListener('input', e => { current().resumeSummary = e.target.value; grow(e.target); save(); });
@@ -894,7 +921,7 @@ function bind() {
     const backupKey = `state-v${raw?.version || 0}-backup`;
     if (raw && raw.version !== VERSION && !(await dbGet(backupKey))) await dbPut(backupKey, raw);
     state = migrateState(raw);
-    if (raw && raw.version !== VERSION) { changeSequence++; await saveNow(); } else status('Saved on this device');
+    if ((raw && raw.version !== VERSION) || dropBlank()) { changeSequence++; await saveNow(); } else status('Saved on this device');
   } catch { db = null; status('Storage unavailable - back up your work', true); }
   if (!['prepare', 'interview', 'debrief', 'people'].includes(view)) view = 'prepare';
   document.querySelector('.shell').inert = false;
